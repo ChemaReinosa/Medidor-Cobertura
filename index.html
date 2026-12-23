@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cobertura">
+<title>Medidor de cobertura</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f8;--card:#fff;--text:#17202a;--muted:#5b6b7a;--accent:#0a7d4f;--accent2:#075f3c;--warn:#9a5b00;--warnbg:#fff3d6;--border:#d7dee5;--danger:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#11161b;--card:#1b232c;--text:#edf3f8;--muted:#a7b6c4;--accent:#19a86b;--accent2:#0d7a4c;--warn:#ffd27a;--warnbg:#3a2d10;--border:#33414f;--danger:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);padding:16px 14px 42px}
+main{max-width:560px;margin:0 auto}h1{font-size:28px;margin:8px 0 4px}.sub{color:var(--muted);margin:0 0 14px;line-height:1.45}
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+label{display:block;font-weight:700;margin:14px 0 8px}label:first-child{margin-top:0}
+select,input{width:100%;font-size:18px;padding:13px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text)}
+.bars{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.bars button,.seg button{font-size:20px;padding:13px 4px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text)}
+.bars button[aria-pressed="true"],.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:800}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.seg button{font-size:17px}
+#medir{width:100%;font-size:24px;font-weight:800;padding:19px;border:0;border-radius:18px;background:var(--accent);color:#fff;margin-top:18px}
+#medir:disabled{opacity:.55}.note{background:var(--warnbg);color:var(--warn);border-radius:14px;padding:13px;line-height:1.45;margin-top:14px}
+#estado{white-space:pre-line;line-height:1.5;margin-top:14px;color:var(--muted)}#estado.error{color:var(--danger);font-weight:700}
+.result{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;text-align:center}.result div{background:var(--bg);border-radius:14px;padding:12px 4px}.result b{display:block;font-size:23px}.result span{color:var(--muted);font-size:13px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.actions button{font-size:17px;font-weight:700;padding:14px 8px;border-radius:13px;border:1px solid var(--border);background:var(--card);color:var(--text)}
+.actions .danger{color:var(--danger);grid-column:1/-1}ul{list-style:none;padding:0;margin:0}li{border-top:1px solid var(--border);padding:12px 0;line-height:1.45}li:first-child{border-top:0}
+.small{color:var(--muted);font-size:14px;line-height:1.45}.brand{position:fixed;left:12px;bottom:calc(8px + env(safe-area-inset-bottom));color:var(--muted);font-size:13px;background:var(--bg);padding:3px 6px;border-radius:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Medidor de cobertura</h1>
+<p class="sub">Mide el internet del iPhone y guarda cada medición en un informe en este teléfono.</p>
+
+<section class="card" aria-label="Datos anotados a mano">
+<label>Barras de cobertura que ves</label>
+<div class="bars" id="barras" role="group" aria-label="Barras de cobertura"></div>
+<label>Red que muestra el iPhone</label>
+<div class="seg" id="redes" role="group" aria-label="Tipo de red"></div>
+<label for="operador">Operador (opcional)</label>
+<input id="operador" type="text" autocomplete="off" placeholder="Ej.: Movistar, Orange, Vodafone…">
+<div class="note" id="avisoWifi" hidden>Has marcado WiFi: medirás el WiFi, no la cobertura móvil. Desactívalo si quieres medir los datos móviles.</div>
+<button id="medir" type="button">Medir ahora</button>
+<p class="small">La medición descarga hasta unos 25 MB y sube hasta unos 10 MB. Consume datos móviles.</p>
+<div id="estado" role="status" aria-live="polite"></div>
+</section>
+
+<section class="card" id="resultadoCard" hidden>
+<h2 style="margin-top:0">Última medición</h2>
+<div class="result">
+<div><b id="rPing">—</b><span>latencia web ms</span></div>
+<div><b id="rBajada">—</b><span>bajada Mbps</span></div>
+<div><b id="rSubida">—</b><span>subida Mbps</span></div>
+</div>
+<p class="small" id="rDetalle"></p>
+</section>
+
+<section class="card">
+<h2 style="margin-top:0">Informe</h2>
+<p class="small" id="resumenInforme"></p>
+<div class="actions">
+<button id="exportar" type="button">Exportar CSV</button>
+<button id="compartir" type="button">Compartir texto</button>
+<button id="borrar" class="danger" type="button">Borrar informe</button>
+</div>
+<ul id="lista"></ul>
+</section>
+
+<section class="card">
+<h2 style="margin-top:0">Lo que esta página no puede saber</h2>
+<p class="small">En iPhone, ninguna página web puede leer la señal en dBm, la banda ni el operador: Apple no lo permite desde Safari. Por eso las barras, la red y el operador se anotan a mano. El ping de aquí es latencia web HTTPS, no ping ICMP. Para dBm haría falta una app de la App Store, y ni siquiera todas pueden leerlo en iOS.</p>
+<p class="small">Consejo: en Safari, toca Compartir → «Añadir a pantalla de inicio» para abrirlo como una app. El informe se guarda en este iPhone; expórtalo de vez en cuando para no perderlo si se borran los datos de Safari.</p>
+</section>
+</main>
+<div class="brand">ChemaJuveGames · v1.0</div>
+
+<script>
+"use strict";
+const CLAVE="medidorCoberturaIphoneV1", CLAVE_PREF="medidorCoberturaIphonePrefV1";
+const $=id=>document.getElementById(id);
+let barras=3, red="5G";
+let mediciones=cargar(CLAVE,[]), prefs=cargar(CLAVE_PREF,{});
+if(prefs.barras)barras=prefs.barras; if(prefs.red)red=prefs.red; if(prefs.operador)$("operador").value=prefs.operador;
+
+function cargar(k,def){try{const v=JSON.parse(localStorage.getItem(k));return v??def}catch(e){return def}}
+function guardar(){localStorage.setItem(CLAVE,JSON.stringify(mediciones))}
+function guardarPrefs(){localStorage.setItem(CLAVE_PREF,JSON.stringify({barras,red,operador:$("operador").value.trim()}))}
+function fmt(n,d=1){return Number(n).toLocaleString("es-ES",{minimumFractionDigits:d,maximumFractionDigits:d})}
+function fecha(iso){return new Date(iso).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})}
+function estado(t,error=false){$("estado").textContent=t;$("estado").className=error?"error":""}
+
+for(let i=0;i<=4;i++){const b=document.createElement("button");b.type="button";b.textContent=i;b.setAttribute("aria-label",i+" barras");b.onclick=()=>{barras=i;pintarSelectores();guardarPrefs()};$("barras").appendChild(b)}
+["5G","4G","3G","Sin servicio","WiFi"].forEach(r=>{const b=document.createElement("button");b.type="button";b.textContent=r;b.onclick=()=>{red=r;pintarSelectores();guardarPrefs()};$("redes").appendChild(b)});
+$("operador").addEventListener("change",guardarPrefs);
+function pintarSelectores(){
+ [...$("barras").children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===barras)));
+ [...$("redes").children].forEach(b=>b.setAttribute("aria-pressed",String(b.textContent===red)));
+ $("avisoWifi").hidden=red!=="WiFi";
+}
+function pintarInforme(){
+ $("resumenInforme").textContent=mediciones.length?mediciones.length+" medición(es) guardada(s) en este iPhone.":"Todavía no hay mediciones.";
+ $("lista").innerHTML=mediciones.slice().reverse().map(m=>
+  `<li><strong>${fecha(m.fecha)}</strong> · ${m.red} · ${m.barras} barra(s)${m.operador?" · "+escapeHtml(m.operador):""}<br>Latencia web ${fmt(m.pingMs,0)} ms · Bajada ${fmt(m.bajadaMbps)} Mbps · Subida ${fmt(m.subidaMbps)} Mbps<br><span class="small">Barras/red/operador anotados a mano</span></li>`).join("");
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+async function medirLatencia(){
+ const muestras=[];
+ for(let i=0;i<5;i++){
+  const t0=performance.now();
+  const r=await fetch("https://speed.cloudflare.com/__down?bytes=0&x="+Date.now()+"-"+i,{cache:"no-store"});
+  if(!r.ok)throw new Error("El servidor de medición respondió "+r.status);
+  await r.arrayBuffer();
+  muestras.push(performance.now()-t0);
+ }
+ muestras.sort((a,b)=>a-b);
+ return muestras[Math.floor(muestras.length/2)];
+}
+async function medirBajada(){
+ // Escala para no gastar datos de más en conexiones lentas; máximo ~25 MB.
+ let bytes=1000000, mbps=0;
+ for(const intento of [1000000,5000000,10000000,25000000]){
+  bytes=intento;
+  const t0=performance.now();
+  const r=await fetch("https://speed.cloudflare.com/__down?bytes="+bytes+"&x="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw new Error("Descarga rechazada ("+r.status+")");
+  const buf=await r.arrayBuffer();
+  const seg=(performance.now()-t0)/1000;
+  mbps=(buf.byteLength*8/1e6)/seg;
+  if(seg>=2.5||bytes>=25000000)break;
+ }
+ return mbps;
+}
+async function medirSubida(){
+ let mbps=0;
+ for(const bytes of [500000,2000000,5000000,10000000]){
+  const datos=new Uint8Array(bytes); // ceros; el servidor los descarta
+  const t0=performance.now();
+  const r=await fetch("https://speed.cloudflare.com/__up",{method:"POST",body:datos,cache:"no-store"});
+  if(!r.ok)throw new Error("Subida rechazada ("+r.status+")");
+  await r.text();
+  const seg=(performance.now()-t0)/1000;
+  mbps=(bytes*8/1e6)/seg;
+  if(seg>=2.5||bytes>=10000000)break;
+ }
+ return mbps;
+}
+
+$("medir").onclick=async()=>{
+ guardarPrefs();
+ if(red==="Sin servicio"){estado("Has marcado «Sin servicio»: sin red no se puede medir internet. Cuando vuelva la cobertura, mide de nuevo.",true);return}
+ $("medir").disabled=true;
+ try{
+  estado("Midiendo latencia web…");
+  const pingMs=await medirLatencia();
+  estado("Midiendo bajada…");
+  const bajadaMbps=await medirBajada();
+  estado("Midiendo subida…");
+  const subidaMbps=await medirSubida();
+  const m={fecha:new Date().toISOString(),barras,red,operador:$("operador").value.trim(),pingMs:Math.round(pingMs),bajadaMbps:+bajadaMbps.toFixed(2),subidaMbps:+subidaMbps.toFixed(2),anotadoAMano:true};
+  mediciones.push(m);guardar();pintarInforme();
+  $("resultadoCard").hidden=false;
+  $("rPing").textContent=fmt(m.pingMs,0);$("rBajada").textContent=fmt(m.bajadaMbps);$("rSubida").textContent=fmt(m.subidaMbps);
+  $("rDetalle").textContent=`${fecha(m.fecha)} · ${m.red} · ${m.barras} barra(s)${m.operador?" · "+m.operador:""} (anotado a mano). Guardado en el informe.`;
+  estado("Medición guardada en el informe.");
+ }catch(e){
+  estado("No se pudo medir: "+(e&&e.message?e.message:e)+". Comprueba que hay internet y vuelve a intentarlo. No se ha guardado ninguna medición fallida.",true);
+ }finally{$("medir").disabled=false}
+};
+
+function csv(){
+ const cab="Fecha;Hora;Red (anotada a mano);Barras (anotadas a mano);Operador (anotado a mano);Latencia web ms;Bajada Mbps;Subida Mbps";
+ const filas=mediciones.map(m=>{const d=new Date(m.fecha);
+  const f=d.toLocaleDateString("es-ES"),h=d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  return [f,h,m.red,m.barras,'"'+String(m.operador||"").replace(/"/g,'""')+'"',m.pingMs,String(m.bajadaMbps).replace(".",","),String(m.subidaMbps).replace(".",",")].join(";")});
+ return "\ufeff"+[cab,...filas].join("\r\n");
+}
+function textoInforme(){
+ if(!mediciones.length)return "Informe de cobertura: todavía no hay mediciones.";
+ return "Informe de cobertura (iPhone)\n"+mediciones.map(m=>`${fecha(m.fecha)} · ${m.red} · ${m.barras} barra(s)${m.operador?" · "+m.operador:""} · latencia web ${fmt(m.pingMs,0)} ms · bajada ${fmt(m.bajadaMbps)} Mbps · subida ${fmt(m.subidaMbps)} Mbps`).join("\n");
+}
+$("exportar").onclick=async()=>{
+ if(!mediciones.length){estado("Todavía no hay mediciones que exportar.",true);return}
+ const blob=new Blob([csv()],{type:"text/csv;charset=utf-8"});
+ const nombre="informe-cobertura-"+new Date().toISOString().slice(0,10)+".csv";
+ const file=new File([blob],nombre,{type:"text/csv"});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){
+  try{await navigator.share({files:[file],title:"Informe de cobertura"});return}catch(e){if(e.name==="AbortError")return}
+ }
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+};
+$("compartir").onclick=async()=>{
+ const texto=textoInforme();
+ if(navigator.share){try{await navigator.share({title:"Informe de cobertura",text:texto});return}catch(e){if(e.name==="AbortError")return}}
+ try{await navigator.clipboard.writeText(texto);estado("Informe copiado. Pégalo donde quieras enviarlo.")}
+ catch(e){estado(texto)}
+};
+$("borrar").onclick=()=>{
+ if(!mediciones.length)return;
+ if(confirm("¿Borrar todo el informe guardado en este iPhone? No se puede deshacer.")){
+  mediciones=[];guardar();pintarInforme();$("resultadoCard").hidden=true;estado("Informe borrado.");
+ }
+};
+pintarSelectores();pintarInforme();
+</script>
+</body>
+</html>
