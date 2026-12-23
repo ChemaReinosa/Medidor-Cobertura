@@ -19,7 +19,13 @@ select,input{width:100%;font-size:18px;padding:13px;border:1px solid var(--borde
 .bars button[aria-pressed="true"],.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:800}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.seg button{font-size:17px}
 #medir{width:100%;font-size:24px;font-weight:800;padding:19px;border:0;border-radius:18px;background:var(--accent);color:#fff;margin-top:18px}
-#medir:disabled{opacity:.55}.note{background:var(--warnbg);color:var(--warn);border-radius:14px;padding:13px;line-height:1.45;margin-top:14px}
+#medir:disabled{opacity:.55}
+#progreso{margin-top:16px;background:var(--bg);border:1px solid var(--border);border-radius:16px;padding:16px;text-align:center}
+#pct{font-size:44px;font-weight:800;line-height:1}
+.barra{height:16px;background:var(--border);border-radius:999px;overflow:hidden;margin:12px 0}
+#relleno{height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width .15s linear}
+#fase{color:var(--muted);line-height:1.45;min-height:44px}
+#cancelar{width:100%;font-size:18px;font-weight:700;padding:13px;border-radius:13px;border:1px solid var(--danger);background:var(--card);color:var(--danger);margin-top:10px}.note{background:var(--warnbg);color:var(--warn);border-radius:14px;padding:13px;line-height:1.45;margin-top:14px}
 #estado{white-space:pre-line;line-height:1.5;margin-top:14px;color:var(--muted)}#estado.error{color:var(--danger);font-weight:700}
 .result{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;text-align:center}.result div{background:var(--bg);border-radius:14px;padding:12px 4px}.result b{display:block;font-size:23px}.result span{color:var(--muted);font-size:13px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.actions button{font-size:17px;font-weight:700;padding:14px 8px;border-radius:13px;border:1px solid var(--border);background:var(--card);color:var(--text)}
@@ -30,18 +36,24 @@ select,input{width:100%;font-size:18px;padding:13px;border:1px solid var(--borde
 <body>
 <main>
 <h1>Medidor de cobertura</h1>
-<p class="sub">Mide el internet del iPhone y guarda cada medición en un informe en este teléfono.</p>
+<p class="sub">Mide el internet de tu móvil (Android o iPhone) y guarda cada medición en un informe en este teléfono.</p>
 
 <section class="card" aria-label="Datos anotados a mano">
 <label>Barras de cobertura que ves</label>
 <div class="bars" id="barras" role="group" aria-label="Barras de cobertura"></div>
-<label>Red que muestra el iPhone</label>
+<label>Red que muestra el móvil</label>
 <div class="seg" id="redes" role="group" aria-label="Tipo de red"></div>
 <label for="operador">Operador (opcional)</label>
 <input id="operador" type="text" autocomplete="off" placeholder="Ej.: Movistar, Orange, Vodafone…">
 <div class="note" id="avisoWifi" hidden>Has marcado WiFi: medirás el WiFi, no la cobertura móvil. Desactívalo si quieres medir los datos móviles.</div>
 <button id="medir" type="button">Medir ahora</button>
 <p class="small">La medición descarga hasta unos 25 MB y sube hasta unos 10 MB. Consume datos móviles.</p>
+<div id="progreso" hidden>
+<div id="pct">0 %</div>
+<div class="barra" role="progressbar" aria-label="Progreso de la medición" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barraProgreso"><div id="relleno"></div></div>
+<div id="fase">Preparando…</div>
+<button id="cancelar" type="button">Cancelar medición</button>
+</div>
 <div id="estado" role="status" aria-live="polite"></div>
 </section>
 
@@ -68,11 +80,11 @@ select,input{width:100%;font-size:18px;padding:13px;border:1px solid var(--borde
 
 <section class="card">
 <h2 style="margin-top:0">Lo que esta página no puede saber</h2>
-<p class="small">En iPhone, ninguna página web puede leer la señal en dBm, la banda ni el operador: Apple no lo permite desde Safari. Por eso las barras, la red y el operador se anotan a mano. El ping de aquí es latencia web HTTPS, no ping ICMP. Para dBm haría falta una app de la App Store, y ni siquiera todas pueden leerlo en iOS.</p>
-<p class="small">Consejo: en Safari, toca Compartir → «Añadir a pantalla de inicio» para abrirlo como una app. El informe se guarda en este iPhone; expórtalo de vez en cuando para no perderlo si se borran los datos de Safari.</p>
+<p class="small">En el navegador, ningún móvil deja leer la señal en dBm, la banda ni el operador: ni Android ni iPhone lo permiten desde una página web. Por eso las barras, la red y el operador se anotan a mano en ambos. El ping de aquí es latencia web HTTPS, no ping ICMP.</p>
+<p class="small">Consejo: añádelo a la pantalla de inicio para abrirlo como una app (en iPhone, Safari → Compartir → «Añadir a pantalla de inicio»; en Android, menú del navegador → «Añadir a pantalla de inicio»). El informe se guarda en este teléfono; expórtalo de vez en cuando para no perderlo si se borran los datos del navegador.</p>
 </section>
 </main>
-<div class="brand">ChemaJuveGames · v1.0</div>
+<div class="brand">ChemaJuveGames · v1.1</div>
 
 <script>
 "use strict";
@@ -98,74 +110,129 @@ function pintarSelectores(){
  $("avisoWifi").hidden=red!=="WiFi";
 }
 function pintarInforme(){
- $("resumenInforme").textContent=mediciones.length?mediciones.length+" medición(es) guardada(s) en este iPhone.":"Todavía no hay mediciones.";
+ $("resumenInforme").textContent=mediciones.length?mediciones.length+" medición(es) guardada(s) en este teléfono.":"Todavía no hay mediciones.";
  $("lista").innerHTML=mediciones.slice().reverse().map(m=>
   `<li><strong>${fecha(m.fecha)}</strong> · ${m.red} · ${m.barras} barra(s)${m.operador?" · "+escapeHtml(m.operador):""}<br>Latencia web ${fmt(m.pingMs,0)} ms · Bajada ${fmt(m.bajadaMbps)} Mbps · Subida ${fmt(m.subidaMbps)} Mbps<br><span class="small">Barras/red/operador anotados a mano</span></li>`).join("");
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
+let abortador=null, xhrActual=null, cancelado=false;
+function progreso(pct,texto){
+ pct=Math.max(0,Math.min(100,Math.round(pct)));
+ $("progreso").hidden=false;
+ $("pct").textContent=pct+" %";
+ $("relleno").style.width=pct+"%";
+ $("barraProgreso").setAttribute("aria-valuenow",pct);
+ if(texto)$("fase").textContent=texto;
+ $("medir").textContent="Midiendo… "+pct+" %";
+}
+function mb(bytes){return fmt(bytes/1e6,1)}
+function mbps(bytes,seg){return seg>0?(bytes*8/1e6)/seg:0}
+
 async function medirLatencia(){
  const muestras=[];
  for(let i=0;i<5;i++){
+  progreso(15*i/5,`Midiendo latencia… ${i+1}/5`);
   const t0=performance.now();
-  const r=await fetch("https://speed.cloudflare.com/__down?bytes=0&x="+Date.now()+"-"+i,{cache:"no-store"});
+  const r=await fetch("https://speed.cloudflare.com/__down?bytes=0&x="+Date.now()+"-"+i,{cache:"no-store",signal:abortador.signal});
   if(!r.ok)throw new Error("El servidor de medición respondió "+r.status);
   await r.arrayBuffer();
   muestras.push(performance.now()-t0);
+  progreso(15*(i+1)/5,`Midiendo latencia… ${i+1}/5 · ${fmt(muestras[i],0)} ms`);
  }
  muestras.sort((a,b)=>a-b);
  return muestras[Math.floor(muestras.length/2)];
 }
 async function medirBajada(){
- // Escala para no gastar datos de más en conexiones lentas; máximo ~25 MB.
- let bytes=1000000, mbps=0;
- for(const intento of [1000000,5000000,10000000,25000000]){
-  bytes=intento;
-  const t0=performance.now();
-  const r=await fetch("https://speed.cloudflare.com/__down?bytes="+bytes+"&x="+Date.now(),{cache:"no-store"});
-  if(!r.ok)throw new Error("Descarga rechazada ("+r.status+")");
-  const buf=await r.arrayBuffer();
-  const seg=(performance.now()-t0)/1000;
-  mbps=(buf.byteLength*8/1e6)/seg;
-  if(seg>=2.5||bytes>=25000000)break;
+ const total=25000000, t0=performance.now();
+ let recibidos=0, corte="";
+ const r=await fetch("https://speed.cloudflare.com/__down?bytes="+total+"&x="+Date.now(),{cache:"no-store",signal:abortador.signal});
+ if(!r.ok)throw new Error("Descarga rechazada ("+r.status+")");
+ if(!r.body||!r.body.getReader){
+  const buf=await r.arrayBuffer(); recibidos=buf.byteLength;
+ }else{
+  const reader=r.body.getReader();
+  while(true){
+   const {done,value}=await reader.read();
+   if(cancelado){await reader.cancel();throw new Error("cancelada")}
+   if(done)break;
+   recibidos+=value.byteLength;
+   const seg=(performance.now()-t0)/1000;
+   progreso(15+45*Math.min(1,recibidos/total),
+     `Descargando… ${mb(recibidos)} MB de ${mb(total)} MB · ${fmt(mbps(recibidos,seg))} Mbps`);
+   if(seg>=4&&recibidos>=5000000){corte=" (muestra suficiente, no hace falta descargar más)";await reader.cancel();break}
+   if(seg>=12){corte=" (cortada por tiempo: conexión lenta)";await reader.cancel();break}
+  }
  }
- return mbps;
+ const seg=(performance.now()-t0)/1000;
+ progreso(60,`Bajada: ${fmt(mbps(recibidos,seg))} Mbps${corte}`);
+ return mbps(recibidos,seg);
 }
-async function medirSubida(){
- let mbps=0;
- for(const bytes of [500000,2000000,5000000,10000000]){
-  const datos=new Uint8Array(bytes); // ceros; el servidor los descarta
-  const t0=performance.now();
-  const r=await fetch("https://speed.cloudflare.com/__up",{method:"POST",body:datos,cache:"no-store"});
-  if(!r.ok)throw new Error("Subida rechazada ("+r.status+")");
-  await r.text();
-  const seg=(performance.now()-t0)/1000;
-  mbps=(bytes*8/1e6)/seg;
-  if(seg>=2.5||bytes>=10000000)break;
- }
- return mbps;
+function medirSubida(){
+ return new Promise((resolve,reject)=>{
+  const total=10000000, datos=new Uint8Array(total), t0=performance.now();
+  let enviados=0, corte="", terminado=false;
+  const xhr=new XMLHttpRequest(); xhrActual=xhr;
+  xhr.open("POST","https://speed.cloudflare.com/__up");
+  xhr.upload.onprogress=e=>{
+   enviados=e.loaded;
+   const seg=(performance.now()-t0)/1000;
+   progreso(60+35*Math.min(1,enviados/total),
+     `Subiendo… ${mb(enviados)} MB de ${mb(total)} MB · ${fmt(mbps(enviados,seg))} Mbps`);
+   if((seg>=4&&enviados>=2000000)||seg>=15){
+    corte=seg>=15?" (cortada por tiempo: conexión lenta)":" (muestra suficiente, no hace falta subir más)";
+    terminado=true; xhr.abort();
+    const s=(performance.now()-t0)/1000;
+    progreso(95,`Subida: ${fmt(mbps(enviados,s))} Mbps${corte}`);
+    resolve(mbps(enviados,s));
+   }
+  };
+  xhr.onload=()=>{
+   if(terminado)return; terminado=true;
+   if(xhr.status<200||xhr.status>=300){reject(new Error("Subida rechazada ("+xhr.status+")"));return}
+   const seg=(performance.now()-t0)/1000;
+   progreso(95,`Subida: ${fmt(mbps(total,seg))} Mbps`);
+   resolve(mbps(total,seg));
+  };
+  xhr.onerror=()=>{if(!terminado){terminado=true;reject(new Error("Error de red al subir"))}};
+  xhr.onabort=()=>{if(!terminado){terminado=true;reject(new Error("cancelada"))}};
+  xhr.send(datos);
+ });
 }
+$("cancelar").onclick=()=>{
+ cancelado=true;
+ if(abortador)abortador.abort();
+ if(xhrActual)xhrActual.abort();
+};
 
 $("medir").onclick=async()=>{
  guardarPrefs();
  if(red==="Sin servicio"){estado("Has marcado «Sin servicio»: sin red no se puede medir internet. Cuando vuelva la cobertura, mide de nuevo.",true);return}
- $("medir").disabled=true;
+ $("medir").disabled=true; cancelado=false; abortador=new AbortController(); xhrActual=null;
+ estado("");
  try{
-  estado("Midiendo latencia web…");
+  progreso(0,"Preparando la medición…");
   const pingMs=await medirLatencia();
-  estado("Midiendo bajada…");
   const bajadaMbps=await medirBajada();
-  estado("Midiendo subida…");
   const subidaMbps=await medirSubida();
+  progreso(97,"Guardando en el informe…");
   const m={fecha:new Date().toISOString(),barras,red,operador:$("operador").value.trim(),pingMs:Math.round(pingMs),bajadaMbps:+bajadaMbps.toFixed(2),subidaMbps:+subidaMbps.toFixed(2),anotadoAMano:true};
   mediciones.push(m);guardar();pintarInforme();
   $("resultadoCard").hidden=false;
   $("rPing").textContent=fmt(m.pingMs,0);$("rBajada").textContent=fmt(m.bajadaMbps);$("rSubida").textContent=fmt(m.subidaMbps);
   $("rDetalle").textContent=`${fecha(m.fecha)} · ${m.red} · ${m.barras} barra(s)${m.operador?" · "+m.operador:""} (anotado a mano). Guardado en el informe.`;
+  progreso(100,"Medición guardada en el informe.");
   estado("Medición guardada en el informe.");
  }catch(e){
-  estado("No se pudo medir: "+(e&&e.message?e.message:e)+". Comprueba que hay internet y vuelve a intentarlo. No se ha guardado ninguna medición fallida.",true);
- }finally{$("medir").disabled=false}
+  if(cancelado||(e&&e.name==="AbortError")||(e&&e.message==="cancelada")){
+   $("fase").textContent="Medición cancelada. No se ha guardado ninguna fila a medias.";
+   estado("Medición cancelada. No se ha guardado nada en el informe.");
+  }else{
+   estado("No se pudo medir: "+(e&&e.message?e.message:e)+". Comprueba que hay internet y vuelve a intentarlo. No se ha guardado ninguna medición fallida.",true);
+  }
+ }finally{
+  $("medir").disabled=false;$("medir").textContent="Medir ahora";abortador=null;xhrActual=null;
+ }
 };
 
 function csv(){
@@ -177,7 +244,7 @@ function csv(){
 }
 function textoInforme(){
  if(!mediciones.length)return "Informe de cobertura: todavía no hay mediciones.";
- return "Informe de cobertura (iPhone)\n"+mediciones.map(m=>`${fecha(m.fecha)} · ${m.red} · ${m.barras} barra(s)${m.operador?" · "+m.operador:""} · latencia web ${fmt(m.pingMs,0)} ms · bajada ${fmt(m.bajadaMbps)} Mbps · subida ${fmt(m.subidaMbps)} Mbps`).join("\n");
+ return "Informe de cobertura\n"+mediciones.map(m=>`${fecha(m.fecha)} · ${m.red} · ${m.barras} barra(s)${m.operador?" · "+m.operador:""} · latencia web ${fmt(m.pingMs,0)} ms · bajada ${fmt(m.bajadaMbps)} Mbps · subida ${fmt(m.subidaMbps)} Mbps`).join("\n");
 }
 $("exportar").onclick=async()=>{
  if(!mediciones.length){estado("Todavía no hay mediciones que exportar.",true);return}
@@ -198,7 +265,7 @@ $("compartir").onclick=async()=>{
 };
 $("borrar").onclick=()=>{
  if(!mediciones.length)return;
- if(confirm("¿Borrar todo el informe guardado en este iPhone? No se puede deshacer.")){
+ if(confirm("¿Borrar todo el informe guardado en este teléfono? No se puede deshacer.")){
   mediciones=[];guardar();pintarInforme();$("resultadoCard").hidden=true;estado("Informe borrado.");
  }
 };
